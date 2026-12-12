@@ -14,6 +14,8 @@ import { NativeMkbMode, TouchControllerMode } from "@/enums/pref-values";
 import { BxEventBus } from "./bx-event-bus";
 import { getGlobalPref, getStreamPref } from "./pref-utils";
 import { BxLogger } from "./bx-logger";
+import { Toast } from "./toast";
+import { generateSamsungTvDeviceInfo, isSamsungTvSpoofEnabled } from "./samsung-tv-spoof";
 
 export class XcloudInterceptor {
     private static readonly SERVER_EXTRA_INFO: Record<string, [string, string, ServerContinent]> = {
@@ -161,6 +163,17 @@ export class XcloudInterceptor {
             body.settings && (body.settings.osName = osName);
         }
 
+        // Experimental: Samsung TV spoof, always applied when the profile is selected
+        if (isSamsungTvSpoofEnabled()) {
+            let original;
+            try {
+                original = headers['x-ms-device-info'] ? JSON.parse(headers['x-ms-device-info']) : undefined;
+            } catch (e) {}
+
+            headers['x-ms-device-info'] = JSON.stringify(generateSamsungTvDeviceInfo(original));
+            body.settings && (body.settings.osName = 'tizen');
+        }
+
         // Override "locale" value
         if (PREF_STREAM_PREFERRED_LOCALE !== 'default' && body.settings) {
             body.settings.locale = PREF_STREAM_PREFERRED_LOCALE;
@@ -171,7 +184,51 @@ export class XcloudInterceptor {
             headers: headers,
         });
 
-        return NATIVE_FETCH(newRequest);
+        const response = await NATIVE_FETCH(newRequest);
+        if (isSamsungTvSpoofEnabled() && !response.ok) {
+            XcloudInterceptor.showServerError('play', response);
+        }
+
+        return response;
+    }
+
+    // Show server errors on screen, useful on TVs where there is no console
+    private static async showServerError(step: string, response: Response, details?: any) {
+        let text = '';
+        try {
+            if (details) {
+                text = JSON.stringify(details);
+            } else {
+                text = await response.clone().text();
+            }
+        } catch (e) {}
+
+        // Surface the Xbox error code when present (e.g. DeviceTypeNotAllowed)
+        let errorCode = '';
+        try {
+            const json = JSON.parse(text);
+            errorCode = json?.errorCode || json?.error?.code || '';
+        } catch (e) {}
+
+        const summary = errorCode || text || `HTTP ${response.status}`;
+        const msg = `[${step}] ${summary}`.substring(0, 300);
+        BxLogger.error('XcloudInterceptor', msg, text);
+        Toast.show(msg, 'Samsung TV', { instant: true });
+    }
+
+    private static async handleSessionState(request: RequestInfo | URL, init?: RequestInit) {
+        const response = await NATIVE_FETCH(request, init);
+
+        if (isSamsungTvSpoofEnabled()) {
+            try {
+                const json = await response.clone().json();
+                if (json?.state === 'Failed') {
+                    XcloudInterceptor.showServerError('state', response, json.errorDetails || json);
+                }
+            } catch (e) {}
+        }
+
+        return response;
     }
 
     private static async handleWaitTime(request: RequestInfo | URL, init?: RequestInit) {
@@ -277,6 +334,8 @@ export class XcloudInterceptor {
             return XcloudInterceptor.handlePlay(request, init);
         } else if (url.includes('xboxlive.com') && url.includes('/waittime/')) {
             return XcloudInterceptor.handleWaitTime(request, init);
+        } else if (url.includes('/sessions/cloud/') && url.endsWith('/state')) {
+            return XcloudInterceptor.handleSessionState(request, init);
         } else if (url.endsWith('/configuration')) {
             return XcloudInterceptor.handleConfiguration(request, init);
         } else if (url && url.endsWith('/ice') && url.includes('/sessions/') && (request as Request).method === 'GET') {

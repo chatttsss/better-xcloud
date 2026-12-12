@@ -12,6 +12,7 @@ import { GlobalPref } from "@/enums/pref-keys";
 import { BlockFeature, StreamResolution } from "@/enums/pref-values";
 import { blockAllNotifications } from "./utils";
 import { getGlobalPref } from "./pref-utils";
+import { applySamsungTvSpoof } from "./samsung-tv-spoof";
 
 type RequestType = 'xcloud' | 'xhome';
 
@@ -223,6 +224,9 @@ export function interceptHttpRequests() {
                 });
             }
         }
+
+        // Experimental: pretend to be a Samsung TV in every request that sends device info
+        [request, init] = applySamsungTvSpoof(request, init);
 
         // Ignore domains
         try {

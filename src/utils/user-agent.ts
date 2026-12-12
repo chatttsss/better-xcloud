@@ -58,6 +58,10 @@ export class UserAgent {
         window.localStorage.setItem(UserAgent.STORAGE_KEY, JSON.stringify(config));
     }
 
+    static isSamsungTv(): boolean {
+        return UserAgent.#config?.profile === UserAgentProfile.SMART_TV_TIZEN;
+    }
+
     static getDefault(): string {
         return window.navigator.orgUserAgent || window.navigator.userAgent;
     }
