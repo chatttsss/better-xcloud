@@ -1,4 +1,4 @@
-import { StreamVideoProcessing, type StreamPlayerType } from "@/enums/pref-values";
+import { StreamVideoProcessing, StreamVideoProcessingMode, type StreamPlayerType } from "@/enums/pref-values";
 import type { StreamPlayerOptions } from "@/types/stream";
 import { BxLogger } from "@/utils/bx-logger";
 
@@ -20,6 +20,7 @@ export abstract class BaseStreamPlayer {
 
     protected options: StreamPlayerOptions = {
         processing: StreamVideoProcessing.USM,
+        processingMode: StreamVideoProcessingMode.PERFORMANCE,
         sharpness: 0,
         brightness: 1.0,
         contrast: 1.0,

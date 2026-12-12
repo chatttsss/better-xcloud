@@ -42,7 +42,8 @@ export class XcloudApi {
 
             json = (await response.json()).results[0];
         } catch (e) {
-            json = {}
+            // Don't cache failed requests so they can be retried
+            return {} as any;
         }
         this.CACHE_TITLES[id] = json;
         return json;
@@ -69,7 +70,8 @@ export class XcloudApi {
 
             json = await response.json();
         } catch (e) {
-            json = {};
+            // Don't cache failed requests so they can be retried
+            return {} as any;
         }
 
         this.CACHE_WAIT_TIME[id] = json;

@@ -69,7 +69,7 @@ export class DeviceVibrationManager {
             return;
         }
 
-        const realIntensity = Math.min(100, data.leftMotorPercent + data.rightMotorPercent / 2) * vibrationIntensity;
+        const realIntensity = Math.min(100, (data.leftMotorPercent + data.rightMotorPercent) / 2) * vibrationIntensity;
         if (realIntensity === 0 || realIntensity === 100) {
             // Stop vibration
             window.navigator.vibrate(realIntensity ? data.durationMs : 0);
@@ -87,7 +87,7 @@ export class DeviceVibrationManager {
     }
 
     onMessage(e: MessageEvent) {
-        if (typeof e !== 'object' || !(e.data instanceof ArrayBuffer)) {
+        if (!(e?.data instanceof ArrayBuffer)) {
             return;
         }
 

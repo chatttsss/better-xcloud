@@ -88,6 +88,10 @@ export function patchSdpBitrate(sdp: string, video?: number, audio?: number) {
 
         const bLine = `b=AS:${bitrate[media as keyof typeof bitrate]}`;
 
+        // https://datatracker.ietf.org/doc/html/rfc4566#section-5
+        // Inside a media section, "b=" lines must come after "i=" and "c=" lines
+        // and before "k=" and "a=" lines
+        let insertAt = -1;
         while (lineNumber++, lineNumber < lines.length) {
             line = lines[lineNumber];
             // Ignore lines that start with "i=" or "c="
@@ -98,16 +102,31 @@ export function patchSdpBitrate(sdp: string, video?: number, audio?: number) {
             if (line.startsWith('b=AS:')) {
                 // Replace bitrate
                 lines[lineNumber] = bLine;
-                // Stop lookine for "b=AS:" line
+                insertAt = -1;
                 break;
             }
 
-            if (line.startsWith('m=')) {
-                // "b=AS:" line not found, add "b" line before "m="
-                lines.splice(lineNumber, 0, bLine);
-                // Stop
-                break;
+            // Remember the first valid position for a new "b=" line
+            if (insertAt < 0) {
+                insertAt = lineNumber;
             }
+
+            // Other "b=" lines (e.g. b=TIAS) can be followed by "b=AS"
+            if (line.startsWith('b=')) {
+                insertAt = -1;
+                continue;
+            }
+
+            // Reached "k=", "a=", the next "m=" or the end of the section
+            break;
+        }
+
+        if (insertAt >= 0) {
+            lines.splice(insertAt, 0, bLine);
+            lineNumber = insertAt;
+        } else if (lineNumber >= lines.length) {
+            // Media section is the last one and has no other lines
+            lines.push(bLine);
         }
     }
 

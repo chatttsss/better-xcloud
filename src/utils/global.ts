@@ -28,7 +28,7 @@ export const STATES: BxStates = {
             touch: browserHasTouchSupport,
             batteryApi: 'getBattery' in window.navigator,
             deviceVibration: !!window.navigator.vibrate,
-            mkb: AppInterface || !UserAgent.getDefault().toLowerCase().match(/(android|iphone|ipad)/),
+            mkb: !!AppInterface || !UserAgent.getDefault().toLowerCase().match(/(android|iphone|ipad)/),
             emulatedNativeMkb: !!AppInterface,
         },
     },
@@ -37,7 +37,7 @@ export const STATES: BxStates = {
         isTv: isTv,
         capabilities: {
             touch: userAgentHasTouchSupport,
-            mkb: AppInterface || !userAgent.match(/(android|iphone|ipad)/),
+            mkb: !!AppInterface || !userAgent.match(/(android|iphone|ipad)/),
         }
     },
 

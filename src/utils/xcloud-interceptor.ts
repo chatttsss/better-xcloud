@@ -13,6 +13,7 @@ import { GlobalPref, StreamPref } from "@/enums/pref-keys";
 import { NativeMkbMode, TouchControllerMode } from "@/enums/pref-values";
 import { BxEventBus } from "./bx-event-bus";
 import { getGlobalPref, getStreamPref } from "./pref-utils";
+import { BxLogger } from "./bx-logger";
 
 export class XcloudInterceptor {
     private static readonly SERVER_EXTRA_INFO: Record<string, [string, string, ServerContinent]> = {
@@ -58,7 +59,7 @@ export class XcloudInterceptor {
             response = await NATIVE_FETCH(request, init);
         } catch (e) {
             BxEventBus.Script.emit('xcloud.server', { status: 'error' });
-            return;
+            throw e;
         }
         if (response.status !== 200) {
             // Unsupported region
@@ -157,11 +158,11 @@ export class XcloudInterceptor {
         if (PREF_STREAM_TARGET_RESOLUTION !== 'auto') {
             const osName = getOsNameFromResolution(PREF_STREAM_TARGET_RESOLUTION);
             headers['x-ms-device-info'] = JSON.stringify(generateMsDeviceInfo(osName));
-            body.settings.osName = osName;
+            body.settings && (body.settings.osName = osName);
         }
 
         // Override "locale" value
-        if (PREF_STREAM_PREFERRED_LOCALE !== 'default') {
+        if (PREF_STREAM_PREFERRED_LOCALE !== 'default' && body.settings) {
             body.settings.locale = PREF_STREAM_PREFERRED_LOCALE;
         }
 
@@ -211,8 +212,15 @@ export class XcloudInterceptor {
 
         BxEventBus.Stream.emit('state.starting', {});
 
-        const obj = JSON.parse(text);
-        let overrides = JSON.parse(obj.clientStreamingConfigOverrides || '{}') || {};
+        let obj;
+        let overrides;
+        try {
+            obj = JSON.parse(text);
+            overrides = JSON.parse(obj.clientStreamingConfigOverrides || '{}') || {};
+        } catch (e) {
+            BxLogger.error('XcloudInterceptor', 'Invalid configuration response', e);
+            return response;
+        }
 
         overrides.inputConfiguration = overrides.inputConfiguration || {};
         overrides.inputConfiguration.enableVibration = true;

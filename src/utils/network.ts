@@ -58,10 +58,11 @@ function updateIceCandidates(candidates: any, options: { preferIpv6Server: boole
 
     if (options.preferIpv6Server) {
         lst.sort((a, b) => {
-            const firstIp = a.ip as string;
-            const secondIp = b.ip as string;
+            const isIpv6A = (a.ip as string).includes(':') ? 1 : 0;
+            const isIpv6B = (b.ip as string).includes(':') ? 1 : 0;
 
-            return (!firstIp.includes(':') && secondIp.includes(':')) ? 1 : -1;
+            // IPv6 first, keep original order otherwise
+            return isIpv6B - isIpv6A;
         });
     }
 
